@@ -8,8 +8,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Load .env file automatically
 load_dotenv(BASE_DIR / '.env')
 
-SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-2bl@k4678yim4fe8jil#gi0ib#=)wstam&n#&5-z5bsu%^z1-_')
-DEBUG = os.getenv('DEBUG', 'True').lower() == 'true'
+SECRET_KEY = 'django-insecure-2bl@k4678yim4fe8jil#gi0ib#=)wstam&n#&5-z5bsu%^z1-_'
+DEBUG = True
 ALLOWED_HOSTS = ['*']
 
 # Application definition
@@ -119,7 +119,7 @@ EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
 # Meta Cloud API Configuration
 # ==========================================
 WHATSAPP_PROVIDER = os.getenv('WHATSAPP_PROVIDER', 'META_CLOUD')
-META_WHATSAPP_PHONE_NUMBER_ID = os.getenv('META_WHATSAPP_PHONE_NUMBER_ID', '')
-META_WHATSAPP_ACCESS_TOKEN = os.getenv('META_WHATSAPP_ACCESS_TOKEN', '')
-META_WHATSAPP_TEMPLATE_NAME = os.getenv('META_WHATSAPP_TEMPLATE_NAME', '')
-META_WHATSAPP_TEMPLATE_LANGUAGE = os.getenv('META_WHATSAPP_TEMPLATE_LANGUAGE', 'en_US')
+META_WHATSAPP_PHONE_NUMBER_ID = os.getenv('META_WHATSAPP_PHONE_NUMBER_ID')
+META_WHATSAPP_ACCESS_TOKEN = os.getenv('META_WHATSAPP_ACCESS_TOKEN')
+META_WHATSAPP_TEMPLATE_NAME = os.getenv('META_WHATSAPP_TEMPLATE_NAME')
+META_WHATSAPP_TEMPLATE_LANGUAGE = os.getenv('META_WHATSAPP_TEMPLATE_LANGUAGE')
