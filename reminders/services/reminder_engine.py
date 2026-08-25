@@ -44,6 +44,19 @@ class ReminderEngine:
         else:
             return (ReminderNotificationLog.MILESTONE_30_DAYS, f'{days_left} Day(s) Left')
 
+    def check_and_send_if_milestone(self, reminder):
+        """
+        Checks if a reminder's days_left lands on an exact milestone (30, 15, 7, 1 days).
+        If it is a milestone and hasn't been sent yet today, dispatches the notification.
+        """
+        if not reminder.is_active or not reminder.user:
+            return None
+
+        days_left = (reminder.expiry_date - self.today).days
+        if days_left in self.MILESTONES:
+            return self.process_single_reminder(reminder, force_send=False)
+        return None
+
     def process_single_reminder(self, reminder, force_send=False):
         """
         Processes a single AppReminder instance and dispatches Email + WhatsApp notifications.
@@ -173,3 +186,4 @@ class ReminderEngine:
                 })
 
         return summary
+

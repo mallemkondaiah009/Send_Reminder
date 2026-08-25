@@ -12,19 +12,6 @@ admin.site.site_title = "Reminder Admin"
 admin.site.index_title = "App Expiry & User Reminder Dashboard"
 
 
-class AppReminderAdminForm(forms.ModelForm):
-    send_notification_now = forms.BooleanField(
-        required=False,
-        initial=True,
-        label="⚡ Send Reminder Notification Now (Email + WhatsApp)",
-        help_text="Check this to automatically dispatch both Email and WhatsApp notifications to the user upon saving."
-    )
-
-    class Meta:
-        model = AppReminder
-        fields = '__all__'
-
-
 @admin.register(CustomUser)
 class CustomUserAdmin(admin.ModelAdmin):
     """
@@ -47,9 +34,8 @@ class CustomUserAdmin(admin.ModelAdmin):
 class AppReminderAdmin(admin.ModelAdmin):
     """
     Django Admin for creating and managing App Reminders.
-    Directly triggers Email & WhatsApp alerts upon creation/editing.
+    Notifications are dispatched automatically on milestone days (30, 15, 7, 1 days).
     """
-    form = AppReminderAdminForm
     list_display = (
         'app_name',
         'user_info',
@@ -67,7 +53,7 @@ class AppReminderAdmin(admin.ModelAdmin):
 
     fieldsets = (
         ('App Details', {
-            'fields': ('user', 'app_name', 'expiry_date', 'notes', 'is_active', 'send_notification_now')
+            'fields': ('user', 'app_name', 'expiry_date', 'notes', 'is_active')
         }),
     )
 
@@ -132,24 +118,6 @@ class AppReminderAdmin(admin.ModelAdmin):
         count = obj.notification_logs.count()
         return format_html('<a href="/admin/reminders/remindernotificationlog/?app_reminder__id__exact={}">{} alert(s) sent</a>', obj.id, count)
     logs_summary.short_description = "Sent Alerts"
-
-    def save_model(self, request, obj, form, change):
-        super().save_model(request, obj, form, change)
-        
-        # Check if the "Send Notification Now" option was checked
-        send_now = form.cleaned_data.get('send_notification_now', True)
-        if send_now and obj.is_active:
-            engine = ReminderEngine()
-            result = engine.process_single_reminder(obj, force_send=True)
-            msg = (
-                f"Reminder for '{obj.app_name}' saved! "
-                f"Email: {result['email_status']} | "
-                f"WhatsApp: {result['whatsapp_status']}"
-            )
-            if result.get('errors'):
-                self.message_user(request, msg, level=messages.WARNING)
-            else:
-                self.message_user(request, msg, level=messages.SUCCESS)
 
     @admin.action(description="⚡ Trigger Full Scan & Dispatch Alerts for All Milestones")
     def trigger_reminder_check(self, request, queryset=None):

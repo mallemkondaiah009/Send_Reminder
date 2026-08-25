@@ -31,57 +31,38 @@ class ReminderEngineTests(TestCase):
         )
         self.today = timezone.localdate()
 
-        # Create reminders for various milestone intervals
-        self.reminder_30d = AppReminder.objects.create(
-            user=self.user,
-            app_name='Figma Subscription',
-            expiry_date=self.today + timedelta(days=30)
-        )
-        self.reminder_15d = AppReminder.objects.create(
-            user=self.user,
-            app_name='AWS Cloud',
-            expiry_date=self.today + timedelta(days=15)
-        )
-        self.reminder_7d = AppReminder.objects.create(
-            user=self.user,
-            app_name='Github Copilot',
-            expiry_date=self.today + timedelta(days=7)
-        )
-        self.reminder_1d = AppReminder.objects.create(
+    def test_milestone_sent_automatically_on_save(self):
+        # Creating a reminder expiring tomorrow (1 day left) should trigger milestone alert on save
+        reminder_1d = AppReminder.objects.create(
             user=self.user,
             app_name='Domain Name Hosting',
             expiry_date=self.today + timedelta(days=1)
         )
-        self.reminder_non_milestone = AppReminder.objects.create(
+        # Should have created 2 notification logs (1 Email, 1 WhatsApp)
+        self.assertEqual(ReminderNotificationLog.objects.filter(app_reminder=reminder_1d).count(), 2)
+
+    def test_non_milestone_not_sent_on_save(self):
+        reminder_300d = AppReminder.objects.create(
             user=self.user,
             app_name='Slack Workspace',
-            expiry_date=self.today + timedelta(days=10)
+            expiry_date=self.today + timedelta(days=300)
         )
+        self.assertEqual(ReminderNotificationLog.objects.filter(app_reminder=reminder_300d).count(), 0)
 
-    def test_reminder_engine_dispatches_all_milestones(self):
+    def test_reminder_engine_dispatches_scheduled_milestones(self):
+        reminder_30d = AppReminder.objects.create(
+            user=self.user,
+            app_name='Figma Subscription',
+            expiry_date=self.today + timedelta(days=30)
+        )
+        # 2 logs sent on save for 30d
+        self.assertEqual(ReminderNotificationLog.objects.count(), 2)
+
+        # Engine scan on same day should skip duplicates
         engine = ReminderEngine(reference_date=self.today)
         summary = engine.process_all_reminders()
-
-        # 4 milestones triggered (30d, 15d, 7d, 1d)
-        self.assertEqual(summary['milestones_triggered'], 4)
-        self.assertEqual(summary['emails_sent'], 4)
-        self.assertEqual(summary['whatsapp_sent'], 4)
-        self.assertEqual(len(summary['errors']), 0)
-
-        # Check notification log records in DB: 4 milestones * 2 channels = 8 logs
-        self.assertEqual(ReminderNotificationLog.objects.count(), 8)
-
-    def test_no_duplicate_notifications_on_second_run(self):
-        engine = ReminderEngine(reference_date=self.today)
-        # First run
-        engine.process_all_reminders()
-        self.assertEqual(ReminderNotificationLog.objects.count(), 8)
-
-        # Second run on same day
-        second_summary = engine.process_all_reminders()
-        self.assertEqual(second_summary['emails_sent'], 0)
-        self.assertEqual(second_summary['whatsapp_sent'], 0)
-        self.assertEqual(ReminderNotificationLog.objects.count(), 8)
+        self.assertEqual(summary['emails_sent'], 0)
+        self.assertEqual(summary['whatsapp_sent'], 0)
 
 
 @override_settings(WHATSAPP_PROVIDER='CONSOLE_LOG')

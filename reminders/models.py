@@ -63,7 +63,7 @@ class AppReminder(models.Model):
 class ReminderNotificationLog(models.Model):
     """
     Log of reminder alerts dispatched to ensure milestone alerts (30d, 15d, 7d, 1d)
-    are sent exactly once per channel.
+    are sent exactly once per recipient and channel.
     """
     MILESTONE_30_DAYS = '30_DAYS'
     MILESTONE_15_DAYS = '15_DAYS'
@@ -111,7 +111,24 @@ class ReminderNotificationLog(models.Model):
         verbose_name = 'Reminder Notification Log'
         verbose_name_plural = 'Reminder Notification Logs'
         ordering = ['-sent_at']
-        unique_together = ('app_reminder', 'milestone', 'channel')
+        unique_together = ('app_reminder', 'milestone', 'channel', 'recipient')
 
     def __str__(self):
         return f"{self.channel} | {self.milestone} | {self.app_reminder.app_name} -> {self.recipient} ({self.status})"
+
+
+from django.db.models.signals import post_save
+from django.dispatch import receiver
+
+@receiver(post_save, sender=AppReminder)
+def check_milestone_on_app_reminder_save(sender, instance, created, **kwargs):
+    """
+    When an AppReminder is created or saved:
+    Check if days_left lands on a milestone (30, 15, 7, or 1 days).
+    If it is a milestone and hasn't been sent yet, dispatch notification immediately.
+    If it's not a milestone (e.g. 300 days), do nothing.
+    """
+    from reminders.services.reminder_engine import ReminderEngine
+    engine = ReminderEngine()
+    engine.check_and_send_if_milestone(instance)
+
