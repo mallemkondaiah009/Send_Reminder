@@ -6,7 +6,7 @@ from django.shortcuts import redirect
 from reminders.models import CustomUser, AppReminder, ReminderNotificationLog
 from reminders.services.reminder_engine import ReminderEngine
 
-# Custom Admin Site Branding
+# Custom Admin Site Branding     
 admin.site.site_header = "Reminder Service Admin Portal"
 admin.site.site_title = "Reminder Admin"
 admin.site.index_title = "App Expiry & User Reminder Dashboard"
