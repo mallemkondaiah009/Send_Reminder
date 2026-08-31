@@ -10,16 +10,23 @@ def format_whatsapp_message(user, app_reminder, milestone_label, days_left):
     """
     Constructs a formatted WhatsApp fallback text message.
     """
-    status_tag = "[ALERT]" if days_left <= 1 else "[REMINDER]"
     return (
-        f"{status_tag} Subscription Expiry Notification\n\n"
-        f"Hello *{user.username}*,\n"
-        f"Your application subscription for *{app_reminder.app_name}* is scheduled to expire on *{app_reminder.expiry_date}*.\n\n"
-        f"⏳ Days Remaining: *{days_left}* day(s) ({milestone_label})\n"
-        f"{f'Notes: {app_reminder.notes}' if app_reminder.notes else ''}\n\n"
-        f"Renew today to ensure seamless continuity of your services without interruption.\n"
+        f"Account Notification:\n\n"
+        f"Hello *{user.username}*,\n\n"
+        f"Your *{app_reminder.app_name}* service period expires on *{app_reminder.expiry_date}*. You have *{days_left}* day(s) left.\n\n"
+        f"Please review your service details.\n"
         f"-- Reminder Team"
     )
+
+
+def normalize_phone(phone_str, default_country_code="91"):
+    if not phone_str:
+        return ""
+    cleaned = str(phone_str).replace('+', '').replace('-', '').replace(' ', '').replace('whatsapp:', '').strip()
+    # If 10-digit mobile number, automatically prefix default country code (e.g. 91 for India)
+    if len(cleaned) == 10 and cleaned.isdigit():
+        cleaned = f"{default_country_code}{cleaned}"
+    return cleaned
 
 
 def send_expiry_whatsapp(user, app_reminder, milestone_label, days_left):
@@ -32,7 +39,7 @@ def send_expiry_whatsapp(user, app_reminder, milestone_label, days_left):
         return False, "User has no WhatsApp number configured."
 
     provider = getattr(settings, 'WHATSAPP_PROVIDER', 'META_CLOUD').upper()
-    clean_phone = recipient_phone.strip()
+    clean_phone = normalize_phone(recipient_phone)
 
     if provider == 'CONSOLE_LOG':
         message_text = format_whatsapp_message(user, app_reminder, milestone_label, days_left)
@@ -55,7 +62,7 @@ def _send_via_meta_cloud(user, app_reminder, recipient_phone, milestone_label, d
     if not phone_number_id or not access_token:
         return False, "Meta Cloud API credentials (META_WHATSAPP_PHONE_NUMBER_ID / META_WHATSAPP_ACCESS_TOKEN) are missing."
 
-    to_number = recipient_phone.replace('+', '').replace('-', '').replace(' ', '').replace('whatsapp:', '')
+    to_number = normalize_phone(recipient_phone)
     url = f"https://graph.facebook.com/v20.0/{phone_number_id}/messages"
     headers = {
         "Authorization": f"Bearer {access_token}",

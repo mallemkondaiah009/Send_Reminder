@@ -60,23 +60,14 @@ You can manage and send all reminders directly inside the **Django Admin Portal*
 
 ## 📡 API Reference
 
-### 🔐 Authentication (`/api/auth/login/`)
-- **POST** `/api/auth/login/`
-  - Payload: `{"username": "admin", "password": "password"}`
-  - Returns auth token and user profile.
-  - Header for subsequent requests: `Authorization: Token <token>`
-
----
-
-### 👤 User Management (`/api/users/`) *(Admin Only)*
+### 👤 User Management (`/api/users/`)
 - **GET** `/api/users/` — List all registered users.
-- **POST** `/api/users/` — Create new user.
+- **POST** `/api/users/` — Create new user (can also be created directly via Django Admin).
   ```json
   {
     "username": "john_doe",
     "email": "john@example.com",
-    "whatsapp_number": "+1234567890",
-    "password": "securepassword123"
+    "whatsapp_number": "+1234567890"
   }
   ```
 - **GET / PUT / DELETE** `/api/users/{id}/` — Retrieve, update, or remove user.

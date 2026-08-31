@@ -23,7 +23,7 @@ class CustomUser(models.Model):
         ordering = ['-created_at']
 
     def __str__(self):
-        return f"{self.username} ({self.email})"
+        return self.username
 
 
 class AppReminder(models.Model):
