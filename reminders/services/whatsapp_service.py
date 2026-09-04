@@ -1,5 +1,6 @@
 import logging
 import json
+import re
 import requests
 from django.conf import settings
 
@@ -22,9 +23,12 @@ def format_whatsapp_message(user, app_reminder, milestone_label, days_left):
 def normalize_phone(phone_str, default_country_code="91"):
     if not phone_str:
         return ""
-    cleaned = str(phone_str).replace('+', '').replace('-', '').replace(' ', '').replace('whatsapp:', '').strip()
+    # Strip any prefix like 'whatsapp:' if present
+    cleaned = str(phone_str).replace('whatsapp:', '').strip()
+    # Strip all non-digit characters (parentheses, hyphens, spaces, plus signs, dots)
+    cleaned = re.sub(r'\D', '', cleaned)
     # If 10-digit mobile number, automatically prefix default country code (e.g. 91 for India)
-    if len(cleaned) == 10 and cleaned.isdigit():
+    if len(cleaned) == 10:
         cleaned = f"{default_country_code}{cleaned}"
     return cleaned
 

@@ -18,8 +18,8 @@ class CustomUser(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        verbose_name = 'User'
-        verbose_name_plural = 'Users'
+        verbose_name = 'Reminder Recipient'
+        verbose_name_plural = 'Reminder Recipients'
         ordering = ['-created_at']
 
     def __str__(self):
@@ -57,19 +57,20 @@ class AppReminder(models.Model):
 
     @property
     def is_expired(self):
-        return self.days_until_expiry <= 0
+        return self.days_until_expiry < 0
 
 
 class ReminderNotificationLog(models.Model):
     """
     Log of reminder alerts dispatched to ensure milestone alerts (30d, 15d, 7d, 1d)
-    are sent exactly once per recipient and channel.
+    are sent exactly once per recipient, channel, and expiry cycle.
     """
     MILESTONE_30_DAYS = '30_DAYS'
     MILESTONE_15_DAYS = '15_DAYS'
     MILESTONE_7_DAYS = '7_DAYS'
     MILESTONE_1_DAY = '1_DAY'
     MILESTONE_EXPIRED = 'EXPIRED'
+    MILESTONE_MANUAL = 'MANUAL'
 
     MILESTONE_CHOICES = [
         (MILESTONE_30_DAYS, '30 Days (1 Month) Before Expiry'),
@@ -77,6 +78,7 @@ class ReminderNotificationLog(models.Model):
         (MILESTONE_7_DAYS, '7 Days Before Expiry'),
         (MILESTONE_1_DAY, '1 Day Before Expiry'),
         (MILESTONE_EXPIRED, 'On / After Expiry Date'),
+        (MILESTONE_MANUAL, 'Manual / Instant Alert'),
     ]
 
     CHANNEL_EMAIL = 'EMAIL'
@@ -103,15 +105,21 @@ class ReminderNotificationLog(models.Model):
     milestone = models.CharField(max_length=20, choices=MILESTONE_CHOICES)
     channel = models.CharField(max_length=20, choices=CHANNEL_CHOICES)
     recipient = models.CharField(max_length=255, help_text="Email address or WhatsApp phone number")
+    reminder_expiry_date = models.DateField(
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text="Expiry date for which this milestone was triggered"
+    )
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_SUCCESS)
     response_details = models.TextField(blank=True, null=True, help_text="API response or error details")
-    sent_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         verbose_name = 'Reminder Notification Log'
         verbose_name_plural = 'Reminder Notification Logs'
         ordering = ['-sent_at']
-        unique_together = ('app_reminder', 'milestone', 'channel', 'recipient')
+        unique_together = ('app_reminder', 'milestone', 'channel', 'reminder_expiry_date')
 
     def __str__(self):
         return f"{self.channel} | {self.milestone} | {self.app_reminder.app_name} -> {self.recipient} ({self.status})"
@@ -128,7 +136,14 @@ def check_milestone_on_app_reminder_save(sender, instance, created, **kwargs):
     If it is a milestone and hasn't been sent yet, dispatch notification immediately.
     If it's not a milestone (e.g. 300 days), do nothing.
     """
-    from reminders.services.reminder_engine import ReminderEngine
-    engine = ReminderEngine()
-    engine.check_and_send_if_milestone(instance)
+    if kwargs.get('raw', False):
+        return
+    try:
+        from reminders.services.reminder_engine import ReminderEngine
+        engine = ReminderEngine()
+        engine.check_and_send_if_milestone(instance)
+    except Exception as exc:
+        import logging
+        logging.getLogger(__name__).error(f"Error in post_save milestone check for {instance.id}: {exc}")
+
 

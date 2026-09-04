@@ -35,7 +35,10 @@ class AppReminderViewSet(viewsets.ModelViewSet):
 
         user_id = self.request.query_params.get('user_id')
         if user_id:
-            queryset = queryset.filter(user_id=user_id)
+            try:
+                queryset = queryset.filter(user_id=int(user_id))
+            except (ValueError, TypeError):
+                queryset = queryset.none()
 
         app_name = self.request.query_params.get('app_name')
         if app_name:

@@ -55,6 +55,7 @@ class ReminderNotificationLogSerializer(serializers.ModelSerializer):
             'id',
             'app_reminder',
             'app_name',
+            'reminder_expiry_date',
             'milestone',
             'milestone_display',
             'channel',

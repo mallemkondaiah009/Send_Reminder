@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib import admin, messages
 from django.utils.html import format_html
-from django.urls import path
+from django.urls import path, reverse
 from django.shortcuts import redirect
 from reminders.models import CustomUser, AppReminder, ReminderNotificationLog
 from reminders.services.reminder_engine import ReminderEngine
@@ -36,6 +36,7 @@ class AppReminderAdmin(admin.ModelAdmin):
     Django Admin for creating and managing App Reminders.
     Notifications are dispatched automatically on milestone days (30, 15, 7, 1 days).
     """
+    list_select_related = ('user',)
     list_display = (
         'app_name',
         'user_info',
@@ -49,7 +50,7 @@ class AppReminderAdmin(admin.ModelAdmin):
     list_filter = ('is_active', 'expiry_date')
     search_fields = ('app_name', 'user__username', 'user__email', 'user__whatsapp_number')
     ordering = ('expiry_date',)
-    actions = ['trigger_reminder_check', 'mark_active', 'mark_inactive']
+    actions = ['trigger_reminder_check', 'send_selected_now', 'mark_active', 'mark_inactive']
 
     fieldsets = (
         ('App Details', {
@@ -78,7 +79,7 @@ class AppReminderAdmin(admin.ModelAdmin):
                 self.message_user(request, msg, level=messages.WARNING)
             else:
                 self.message_user(request, msg, level=messages.SUCCESS)
-        return redirect('/admin/reminders/appreminder/')
+        return redirect(reverse('admin:reminders_appreminder_changelist'))
 
     def quick_send_button(self, obj):
         return format_html(
@@ -134,6 +135,16 @@ class AppReminderAdmin(admin.ModelAdmin):
         else:
             self.message_user(request, msg, level=messages.SUCCESS)
 
+    @admin.action(description="⚡ Send Instant Alert Now for Selected Reminders")
+    def send_selected_now(self, request, queryset):
+        engine = ReminderEngine()
+        success_count = 0
+        for reminder in queryset:
+            result = engine.process_single_reminder(reminder, force_send=True)
+            if result.get('success'):
+                success_count += 1
+        self.message_user(request, f"Instant alerts dispatched for {success_count} reminder(s).", level=messages.SUCCESS)
+
     @admin.action(description="Activate selected reminders")
     def mark_active(self, request, queryset):
         updated = queryset.update(is_active=True)
@@ -150,10 +161,11 @@ class ReminderNotificationLogAdmin(admin.ModelAdmin):
     """
     Django Admin for inspecting dispatched Email and WhatsApp reminder logs.
     """
-    list_display = ('app_reminder', 'milestone_tag', 'channel_tag', 'recipient', 'status_badge', 'sent_at')
+    list_select_related = ('app_reminder', 'app_reminder__user')
+    list_display = ('app_reminder', 'reminder_expiry_date', 'milestone_tag', 'channel_tag', 'recipient', 'status_badge', 'sent_at')
     list_filter = ('channel', 'milestone', 'status', 'sent_at')
     search_fields = ('app_reminder__app_name', 'recipient', 'app_reminder__user__username')
-    readonly_fields = ('app_reminder', 'milestone', 'channel', 'recipient', 'status', 'response_details', 'sent_at')
+    readonly_fields = ('app_reminder', 'reminder_expiry_date', 'milestone', 'channel', 'recipient', 'status', 'response_details', 'sent_at')
     ordering = ('-sent_at',)
 
     def milestone_tag(self, obj):
